@@ -28,15 +28,6 @@ namespace TFModFortRiseRecord
     /// <summary>Duree d'un saut avant/arriere, en secondes de jeu.</summary>
     private const float SEEK_SECONDS = 2f;
 
-    /// <summary>
-    /// La lecture ouverte, ou null.
-    ///
-    /// Le dessin ne se fait plus dans une entite mais apres le rendu du menu (voir
-    /// <see cref="MyReplayTop"/>), et ce correctif n'a pas d'autre moyen de savoir
-    /// qu'il y a quelque chose a montrer : il ne recoit rien.
-    /// </summary>
-    internal static UIReplayPlayer Watching;
-
     private ReplayReader reader;
     private ReplayClock clock;
     private ReplayTimeRate timeRate;
@@ -61,7 +52,6 @@ namespace TFModFortRiseRecord
       Main.MaxUICameraY = 0f;
 
       reader = ReplayReader.Open(UIReplayDay.Opening);
-      Watching = reader != null ? this : null;
 
       if (reader == null)
       {
@@ -86,13 +76,6 @@ namespace TFModFortRiseRecord
 
     public override void Destroy()
     {
-      // Sans cela, l'image resterait dessinee par-dessus le menu suivant : le
-      // correctif ne connait que cette reference.
-      if (ReferenceEquals(Watching, this))
-      {
-        Watching = null;
-      }
-
       // Le fil de lecture et la texture courante meurent avec l'ecran : les laisser
       // tourner tiendrait un fichier ouvert et une texture vivante pour rien.
       reader?.Dispose();
@@ -272,7 +255,42 @@ namespace TFModFortRiseRecord
       owner.Tick();
     }
 
-    // Plus de Render ici : le dessin se fait APRES le rendu du menu, seul endroit
-    // qui passe devant ce que le menu dessine hors de ses couches. Voir MyReplayTop.
+    /// <summary>
+    /// Le dessin se fait ICI, dans la couche, et non apres le rendu du menu.
+    ///
+    /// L'essai inverse a ete fait et il etait pire : un postfixe sur
+    /// <c>MainMenu.Render</c> doit ouvrir son propre lot de dessin, donc sans la
+    /// matrice de la couche - l'image se posait dans un autre repere et debordait des
+    /// DEUX cotes au lieu d'un. Les bandes qui rognent l'image ne sont pas dessinees
+    /// par le menu : elles sont a l'exterieur de la cible de rendu, et rien de ce qu'on
+    /// dessine ne peut y aller.
+    /// </summary>
+    public override void Render()
+    {
+      base.Render();
+
+      ReplayReader reader = owner.Reader;
+
+      if (reader == null)
+      {
+        return;
+      }
+
+      ReplayView.DrawFrame(reader.Frame);
+
+      // Le bandeau s'efface tout seul quand on regarde : il ne sert qu'au moment ou
+      // l'on touche a quelque chose.
+      float alpha = owner.HudAlpha;
+
+      if (alpha <= 0f)
+      {
+        return;
+      }
+
+      string left = owner.Finished ? "END" : (owner.Paused ? "PAUSED " : "") + owner.SpeedLabel;
+
+      ReplayView.DrawHud(owner.Hint, left,
+          (reader.FrameIndex + 1) + " / " + reader.Count, alpha);
+    }
   }
 }

@@ -41,50 +41,35 @@ namespace TFModFortRiseRecord
     public const float BarHeight = 26f;
 
     /// <summary>
-    /// La largeur reellement affichee, qui n'est PAS toujours 320.
+    /// Le fond noir, et l'image RAMENEE dans la zone sure.
     ///
-    /// Le mod WiderSet porte le jeu a 420 pixels de large, et ce nombre-la est celui
-    /// dans lequel il faut cadrer. Le prendre pour une constante etait le defaut :
-    /// l'image se posait comme si l'ecran faisait toujours 320, donc decalee de
-    /// cinquante pixels des que la largeur changeait.
-    /// </summary>
-    private static float ScreenWidth
-    {
-      get
-      {
-        Monocle.Screen screen = Engine.Instance != null ? Engine.Instance.Screen : null;
-        return screen != null && screen.Width > 0 ? screen.Width : UiWidth;
-      }
-    }
-
-    /// <summary>
-    /// Le fond noir, et l'image posee dessus, RAMENEE dans l'ecran.
+    /// <b>La zone sure fait 320 sur 240, et pas la largeur de l'ecran.</b> C'est la
+    /// correction, apres deux essais rates. Les bandes qui rognaient l'image de chaque
+    /// cote ne sont pas dessinees par le menu - on a essaye de passer devant en
+    /// dessinant apres son rendu, et cela n'a fait que deborder des deux cotes. Elles
+    /// sont a l'EXTERIEUR de la cible de rendu : rien de ce qu'on dessine ne peut y
+    /// aller, et la seule reponse est de ne pas y aller.
     ///
-    /// <b>Un enregistrement n'a pas forcement la taille de l'ecran qui le regarde.</b>
-    /// Une manche jouee sous WiderSet donne des images de 420 pixels de large ; relue
-    /// sans WiderSet, elle debordait de cinquante pixels de chaque cote, et ces cinquante
-    /// pixels passaient sous les bords de l'interface. Le contraire arrivait aussi, en
-    /// plus discret : une image de 320 relue en 420 se posait de travers.
+    /// Une manche jouee sous WiderSet donne des images de 420 pixels de large. Elles
+    /// sont donc reduites pour tenir dans 320 - un peu plus petites qu'elles ne
+    /// pourraient l'etre sur un ecran large, mais ENTIERES, ce qui vaut mieux qu'une
+    /// image grandeur nature dont on ne voit pas les bords.
     ///
-    /// On met donc l'image A L'ECHELLE de l'ecran plutot que de supposer qu'elles
-    /// coincident. Jamais AGRANDIE cependant - une capture etiree n'apprend rien de
-    /// plus et perd sa nettete - donc au pire elle reste centree avec du noir autour.
+    /// Jamais AGRANDIE en revanche : une capture etiree n'apprend rien de plus et perd
+    /// sa nettete. Une image plus petite reste centree avec du noir autour.
     /// </summary>
     public static void DrawFrame(Texture2D frame)
     {
-      float width = ScreenWidth;
-
-      // Large a dessein, sans chercher a coller a l'image : ce qui deborde ne se voit
-      // pas, alors qu'un fond trop juste laisserait apparaitre le niveau en train de
-      // tourner sur les cotes.
-      Draw.Rect(-width, -UiHeight, width * 3f, UiHeight * 3f, Color.Black);
+      // Large a dessein : ce qui deborde ne se voit pas, alors qu'un fond trop juste
+      // laisserait apparaitre le menu derriere sur les cotes.
+      Draw.Rect(-UiWidth, -UiHeight, UiWidth * 3f, UiHeight * 3f, Color.Black);
 
       if (frame == null)
       {
         return;
       }
 
-      float scale = Math.Min(width / frame.Width, UiHeight / frame.Height);
+      float scale = Math.Min(UiWidth / frame.Width, UiHeight / frame.Height);
 
       if (scale > 1f)
       {
@@ -94,7 +79,7 @@ namespace TFModFortRiseRecord
       float shown = frame.Width * scale;
       float tall = frame.Height * scale;
 
-      var at = new Vector2((width - shown) / 2f, (UiHeight - tall) / 2f);
+      var at = new Vector2((UiWidth - shown) / 2f, (UiHeight - tall) / 2f);
 
       Draw.SpriteBatch.Draw(frame, at, null, Color.White, 0f, Vector2.Zero, scale,
           SpriteEffects.None, 0f);
