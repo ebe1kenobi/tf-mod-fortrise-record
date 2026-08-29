@@ -93,9 +93,18 @@ namespace TFModFortRiseRecord
       string output = Path.Combine(gifDir,
           matchName + "_round_" + req.Round.ToString("D2") + ".gif");
 
-      long size = GifEncoderCore.Encode(frames, output, req.Fps, req.Every, req.Colors);
-      Logger.Info("GIF round " + req.Round + " : " + frames.Count + " images -> "
-          + (size / 1024) + " Ko");
+      int adjusted, w, h;
+      long size = GifEncoderCore.Encode(frames, output, req.Fps, req.Every,
+          req.Colors, out adjusted, out w, out h);
+
+      Logger.Info("GIF round " + req.Round + " : " + frames.Count + " images en "
+          + w + "x" + h + " -> " + (size / 1024) + " Ko");
+
+      // Une seule ligne pour tout le round : signale un melange de tailles dans
+      // l'enregistrement sans noyer le journal image par image.
+      if (adjusted > 0)
+        Logger.Info("GIF round " + req.Round + " : " + adjusted
+            + " images d'une autre taille recadrees en " + w + "x" + h);
     }
 
     private static List<string> CollectFrames(string sessionDir, int round)

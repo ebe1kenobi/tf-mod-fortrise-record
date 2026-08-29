@@ -41,31 +41,63 @@ namespace TFModFortRiseRecord
     public const float BarHeight = 26f;
 
     /// <summary>
-    /// Le fond noir, et l'image posee dessus.
+    /// La largeur reellement affichee, qui n'est PAS toujours 320.
     ///
-    /// Le fond deborde volontairement de l'interface : sous WiderSet il reste cent
-    /// pixels d'ecran de part et d'autre, et sans ce debord on verrait le niveau en
-    /// train de tourner derriere la relecture.
+    /// Le mod WiderSet porte le jeu a 420 pixels de large, et ce nombre-la est celui
+    /// dans lequel il faut cadrer. Le prendre pour une constante etait le defaut :
+    /// l'image se posait comme si l'ecran faisait toujours 320, donc decalee de
+    /// cinquante pixels des que la largeur changeait.
+    /// </summary>
+    private static float ScreenWidth
+    {
+      get
+      {
+        Monocle.Screen screen = Engine.Instance != null ? Engine.Instance.Screen : null;
+        return screen != null && screen.Width > 0 ? screen.Width : UiWidth;
+      }
+    }
+
+    /// <summary>
+    /// Le fond noir, et l'image posee dessus, RAMENEE dans l'ecran.
+    ///
+    /// <b>Un enregistrement n'a pas forcement la taille de l'ecran qui le regarde.</b>
+    /// Une manche jouee sous WiderSet donne des images de 420 pixels de large ; relue
+    /// sans WiderSet, elle debordait de cinquante pixels de chaque cote, et ces cinquante
+    /// pixels passaient sous les bords de l'interface. Le contraire arrivait aussi, en
+    /// plus discret : une image de 320 relue en 420 se posait de travers.
+    ///
+    /// On met donc l'image A L'ECHELLE de l'ecran plutot que de supposer qu'elles
+    /// coincident. Jamais AGRANDIE cependant - une capture etiree n'apprend rien de
+    /// plus et perd sa nettete - donc au pire elle reste centree avec du noir autour.
     /// </summary>
     public static void DrawFrame(Texture2D frame)
     {
+      float width = ScreenWidth;
+
       // Large a dessein, sans chercher a coller a l'image : ce qui deborde ne se voit
       // pas, alors qu'un fond trop juste laisserait apparaitre le niveau en train de
       // tourner sur les cotes.
-      Draw.Rect(-UiWidth, -UiHeight, UiWidth * 3f, UiHeight * 3f, Color.Black);
+      Draw.Rect(-width, -UiHeight, width * 3f, UiHeight * 3f, Color.Black);
 
       if (frame == null)
       {
         return;
       }
 
-      // L'enregistrement est une capture d'ecran entiere : sa largeur est celle de
-      // l'ecran, et le bord gauche de l'ecran tombe donc a cette abscisse-la dans les
-      // coordonnees de l'interface.
-      float left = -(frame.Width - UiWidth) / 2f;
-      float top = -(frame.Height - UiHeight) / 2f;
+      float scale = Math.Min(width / frame.Width, UiHeight / frame.Height);
 
-      Draw.SpriteBatch.Draw(frame, new Vector2(left, top), Color.White);
+      if (scale > 1f)
+      {
+        scale = 1f;
+      }
+
+      float shown = frame.Width * scale;
+      float tall = frame.Height * scale;
+
+      var at = new Vector2((width - shown) / 2f, (UiHeight - tall) / 2f);
+
+      Draw.SpriteBatch.Draw(frame, at, null, Color.White, 0f, Vector2.Zero, scale,
+          SpriteEffects.None, 0f);
     }
 
     /// <summary>

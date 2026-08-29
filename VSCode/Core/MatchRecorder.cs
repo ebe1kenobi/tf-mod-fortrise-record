@@ -21,8 +21,16 @@ namespace TFModFortRiseRecord
   // Engine.Draw), quand il n'est plus la cible active et peut donc etre lu.
   public class MatchRecorder : IHookable
   {
+    // Taille du jeu d'origine. Ce n'est plus qu'un REPLI : la taille reelle est
+    // celle du render target, qu'un mod comme WiderSet elargit (420x240 sur ses
+    // niveaux). Voir CardSize.
     private const int Width = 320;
     private const int Height = 240;
+
+    // Derniere taille de frame reellement capturee, pour peindre les cartes de
+    // manche a la meme taille quand le render target n'est pas lisible.
+    private static int lastWidth = Width;
+    private static int lastHeight = Height;
 
     private static bool matchActive;
     private static bool capturing;
@@ -366,18 +374,26 @@ namespace TFModFortRiseRecord
 
       try
       {
+        // La carte doit avoir EXACTEMENT la taille des images de jeu qui
+        // l'entourent : elles finissent dans le meme GIF, et un encodeur anime
+        // refuse une image d'une autre taille que la premiere. Peinte en 320x240
+        // en dur, elle faisait echouer tout l'export des que WiderSet passait
+        // l'ecran en 420x240 - c'est-a-dire des la manche 2.
+        int cardW, cardH;
+        CardSize(out cardW, out cardH);
+
         for (int i = 0; i < RoundCard.Frames; i++)
         {
           var job = new FrameJob
           {
             FrameIndex = frameIndex,
             Round = round,
-            Width = Width,
-            Height = Height,
-            Pixels = RecorderWriter.RentBuffer(Width * Height)
+            Width = cardW,
+            Height = cardH,
+            Pixels = RecorderWriter.RentBuffer(cardW * cardH)
           };
 
-          RoundCard.Paint(job.Pixels, Width, Height, round + 1);
+          RoundCard.Paint(job.Pixels, cardW, cardH, round + 1);
           writer.Enqueue(job);
           frameIndex++;
         }
@@ -461,6 +477,28 @@ namespace TFModFortRiseRecord
       job.Pixels = buf;
       job.Width = rt.Width;
       job.Height = rt.Height;
+      lastWidth = rt.Width;
+      lastHeight = rt.Height;
+    }
+
+    // Taille a donner a une carte de manche.
+    //
+    // Le render target courant fait foi ; a defaut la derniere frame capturee,
+    // et seulement en dernier recours la taille du jeu d'origine. On ne passe pas
+    // par Screen.Width/Height : Monocle.Screen.Resize ecrit deux fois dans width
+    // et jamais dans height, donc Screen.Height ment apres un redimensionnement.
+    private static void CardSize(out int w, out int h)
+    {
+      RenderTarget2D rt = GetScreenTarget();
+      if (rt != null && rt.Width > 0 && rt.Height > 0)
+      {
+        w = rt.Width;
+        h = rt.Height;
+        return;
+      }
+
+      w = lastWidth > 0 ? lastWidth : Width;
+      h = lastHeight > 0 ? lastHeight : Height;
     }
 
     private static RenderTarget2D GetScreenTarget()
