@@ -71,6 +71,11 @@ namespace TFModFortRiseRecord
       carry = 0f;
       hudFade = 180f;
 
+      // Les panneaux ornementaux s'effacent le temps du replay : c'est une image qu'on
+      // vient regarder, pas un tableau a encadrer. Repose dans Destroy, et non a la fin
+      // de la lecture - on reste sur l'ecran une fois la derniere image atteinte.
+      MyScreenPads.Hiding = true;
+
       Main.Add(new ReplayScreen(this));
     }
 
@@ -81,6 +86,10 @@ namespace TFModFortRiseRecord
       reader?.Dispose();
       reader = null;
       timeRate.Release();
+
+      // Rendus dans TOUS les cas, y compris si la lecture a echoue : un panneau laisse
+      // masque ne se remarque pas tout de suite et ne se rattrape qu'au redemarrage.
+      MyScreenPads.Hiding = false;
     }
 
     /// <summary>

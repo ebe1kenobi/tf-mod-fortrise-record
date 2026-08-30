@@ -41,25 +41,60 @@ namespace TFModFortRiseRecord
     public const float BarHeight = 26f;
 
     /// <summary>
-    /// Le fond noir, et l'image RAMENEE dans la zone sure.
+    /// La largeur reellement disponible, en pixels, et le decalage pour l'atteindre.
     ///
-    /// <b>La zone sure fait 320 sur 240, et pas la largeur de l'ecran.</b> C'est la
-    /// correction, apres deux essais rates. Les bandes qui rognaient l'image de chaque
-    /// cote ne sont pas dessinees par le menu - on a essaye de passer devant en
-    /// dessinant apres son rendu, et cela n'a fait que deborder des deux cotes. Elles
-    /// sont a l'EXTERIEUR de la cible de rendu : rien de ce qu'on dessine ne peut y
-    /// aller, et la seule reponse est de ne pas y aller.
+    /// <b>Le menu ne fait que 320 de large, la CIBLE de rendu peut faire plus.</b> Sous
+    /// WiderSet elle fait 420 et la couche d'interface y est centree, si bien qu'un
+    /// dessin pose a l'abscisse zero tombe cinquante pixels a l'interieur du bord gauche
+    /// de l'ecran. Toute la place est donc bien la, mais elle commence AVANT l'origine
+    /// des coordonnees du menu - il faut aller la chercher en negatif.
     ///
-    /// Une manche jouee sous WiderSet donne des images de 420 pixels de large. Elles
-    /// sont donc reduites pour tenir dans 320 - un peu plus petites qu'elles ne
-    /// pourraient l'etre sur un ecran large, mais ENTIERES, ce qui vaut mieux qu'une
-    /// image grandeur nature dont on ne voit pas les bords.
+    /// La largeur se LIT sur l'ecran plutot que de se deduire d'un mod : rien n'est
+    /// demande a WiderSet, et le calcul reste juste quand aucun mod n'elargit le jeu -
+    /// l'ecran fait alors 320 et le decalage est nul.
+    /// </summary>
+    private static void Band(out float left, out float width)
+    {
+      width = UiWidth;
+
+      try
+      {
+        Screen screen = Engine.Instance?.Screen;
+
+        if (screen != null && screen.Width > 0)
+        {
+          width = screen.Width;
+        }
+      }
+      catch
+      {
+        // L'ecran est indisponible : la bande du menu reste une valeur sure.
+      }
+
+      left = (UiWidth - width) / 2f;
+    }
+
+    /// <summary>
+    /// Le fond noir, et l'image a sa TAILLE REELLE des qu'elle tient.
     ///
-    /// Jamais AGRANDIE en revanche : une capture etiree n'apprend rien de plus et perd
-    /// sa nettete. Une image plus petite reste centree avec du noir autour.
+    /// <b>Elle etait reduite pour tenir dans 320, et c'etait une reponse a la mauvaise
+    /// question.</b> Une manche jouee sous WiderSet donne des images de 420 pixels de
+    /// large ; les ramener a 320 les rendait entieres mais floues, alors que l'ecran sur
+    /// lequel on les regarde fait justement 420. La place existait, elle n'etait pas
+    /// cherchee au bon endroit - voir <see cref="Band"/>.
+    ///
+    /// La reduction n'a donc plus lieu que lorsqu'elle est INEVITABLE : un enregistrement
+    /// large relu sur un ecran etroit - WiderSet retire entre-temps - ne rentre pas, et
+    /// une image entiere en plus petit vaut mieux qu'une image grandeur nature dont on ne
+    /// voit pas les bords.
+    ///
+    /// Jamais AGRANDIE en revanche : une capture etiree n'apprend rien de plus et perd sa
+    /// nettete. Une image plus petite reste centree avec du noir autour.
     /// </summary>
     public static void DrawFrame(Texture2D frame)
     {
+      Band(out float left, out float width);
+
       // Large a dessein : ce qui deborde ne se voit pas, alors qu'un fond trop juste
       // laisserait apparaitre le menu derriere sur les cotes.
       Draw.Rect(-UiWidth, -UiHeight, UiWidth * 3f, UiHeight * 3f, Color.Black);
@@ -69,7 +104,7 @@ namespace TFModFortRiseRecord
         return;
       }
 
-      float scale = Math.Min(UiWidth / frame.Width, UiHeight / frame.Height);
+      float scale = Math.Min(width / frame.Width, UiHeight / frame.Height);
 
       if (scale > 1f)
       {
@@ -79,10 +114,40 @@ namespace TFModFortRiseRecord
       float shown = frame.Width * scale;
       float tall = frame.Height * scale;
 
-      var at = new Vector2((UiWidth - shown) / 2f, (UiHeight - tall) / 2f);
+      var at = new Vector2(left + (width - shown) / 2f, (UiHeight - tall) / 2f);
 
       Draw.SpriteBatch.Draw(frame, at, null, Color.White, 0f, Vector2.Zero, scale,
           SpriteEffects.None, 0f);
+
+      Report(frame, left, width, scale);
+    }
+
+    /// <summary>Les nombres du dernier compte rendu, pour ne pas le repeter.</summary>
+    private static string last;
+
+    /// <summary>
+    /// Ce que le placement a vraiment trouve, une fois par changement.
+    ///
+    /// <b>Trois essais ont echoue ici faute de connaitre ces nombres</b>, chacun sur une
+    /// theorie differente de qui rognait l'image. La question est pourtant tranchee par
+    /// une seule ligne : si l'echelle vaut 1, l'image est a sa taille et ce qu'on ne voit
+    /// pas est masque par autre chose ; si elle vaut moins, c'est que la bande mesuree
+    /// est trop etroite, et la ligne dit de combien.
+    /// </summary>
+    private static void Report(Texture2D frame, float left, float width, float scale)
+    {
+      string line = $"[Replay] image {frame.Width}x{frame.Height}"
+          + $" | bande {width:0} a partir de {left:0}"
+          + $" | echelle {scale:0.###}"
+          + (scale < 1f ? " (REDUITE : l'ecran est plus etroit que l'enregistrement)" : " (taille reelle)");
+
+      if (line == last)
+      {
+        return;
+      }
+
+      last = line;
+      Logger.Info(line);
     }
 
     /// <summary>

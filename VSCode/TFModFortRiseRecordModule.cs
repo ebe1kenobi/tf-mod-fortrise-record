@@ -14,6 +14,7 @@ namespace TFModFortRiseRecord
         typeof(MatchRecorder),
         typeof(MyPauseMenu),
         typeof(MyRoundResults),
+        typeof(MyScreenPads),
     ];
 
     public static TFModFortRiseRecordSettings Settings => Instance.GetSettings<TFModFortRiseRecordSettings>()!;
