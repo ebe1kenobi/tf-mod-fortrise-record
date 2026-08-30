@@ -120,13 +120,26 @@ for 320, stays centred without being touched. An entity drawing at 0 therefore l
 
 So the bar is laid out in the **interface**, 320 across, where everything else in the
 game lives and nothing can fall off the edge. The **picture** is placed on the
-**screen**, whose width is taken from the picture itself: a recording is a whole-screen
-capture, so its width *is* the width of the screen it was taken on. Nothing is asked of
-WiderSet or of the engine, and the same arithmetic gives an offset of zero when no mod
-widens the game - the frames are then 320 across.
+**screen**, whose width is read from `Screen.Width` - 320 normally, 420 under WiderSet.
+The usable band therefore starts at `(320 - width) / 2`, which is **negative**: the room
+is all there, it simply begins before the origin of the menu's coordinates, and you have
+to go and fetch it.
 
-The one case it does not cover is playing a recording taken wide on a game running
-narrow: 50 pixels are then cropped on each side.
+**The picture keeps its real size whenever it fits.** It spent a while being shrunk to fit
+320 across, which was an answer to the wrong question: a round played under WiderSet gives
+420-wide frames, and reducing them made them whole but blurred - on a screen that is
+itself 420 across. Reduction now happens only when it is unavoidable, playing a wide
+recording on a narrow game. It is never enlarged: a stretched capture teaches nothing more
+and loses its sharpness.
+
+The **ornamental side panels** are hidden while a replay is on screen. They were never
+what cropped it - `Screen.PadRender` places them at `DrawRect.X - width` and
+`DrawRect.X + DrawRect.Width`, so beside the drawing area and never over it - but a replay
+is a picture to look at, and framing it in varnished wood does not help.
+
+A report line accompanies the placement: frame size, band found, scale applied. Three
+attempts failed here for want of those numbers, each on a different theory of what was
+cropping the picture.
 
 ### Speed x1 means real time
 
