@@ -1,6 +1,6 @@
 {
   "name": "MatchRecord",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "ebe1.kenobi",
   "description": "Record a whole match as a PNG image sequence at a configurable FPS.",
   "dll": "TFModFortRiseRecord.dll",
@@ -9,5 +9,10 @@
       "name": "FortRise",
       "version": "5.3.3"
     }
-  ]
+  ],
+  "update": {
+    "gamebanana": {
+      "id": 713323
+    }
+  }
 }

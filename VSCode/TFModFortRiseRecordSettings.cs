@@ -28,7 +28,7 @@ namespace TFModFortRiseRecord
 
         if (menu != null)
         {
-          menu.State = FortRise.ModRegisters.MenuState<UIReplayList>();
+          menu.State = ModRegisters.MenuState<UIReplayList>();
         }
       });
 
